@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta http-equiv="X-UA-Compatible" content="IE=edge"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Conversor TXT → Excel (CSV/XLS)</title>
+  <style>
+    :root{
+      --bg:#f6f8fb;--panel:#fff;--muted:#475569;--text:#0f172a;
+      --accent:#2563eb;--accent-2:#16a34a;--border:#e2e8f0;
+      --stripe:#f1f5f9;--header:#e8f2fb;--shadow:0 10px 24px rgba(2,6,23,.08)
+    }
+    *{box-sizing:border-box}html,body{height:100%;margin:0}
+    body{
+      background:var(--bg);color:var(--text);
+      font-family: system-ui,-apple-system,"Segoe UI",Roboto,Ubuntu,Arial,"Noto Sans","DejaVu Sans","Liberation Sans","Helvetica Neue",sans-serif;
+      line-height:1.35; text-rendering:optimizeLegibility;
+      -webkit-font-smoothing:antialiased; -moz-osx-font-smoothing:grayscale;
+    }
+    header{padding:18px 16px;border-bottom:1px solid var(--border);background:linear-gradient(180deg,var(--panel),rgba(255,255,255,.6))}
+    .wrap{max-width:1100px;margin:0 auto;padding:0 4px}
+    h1{font-size:20px;margin:0;font-weight:800}
+    .sub{margin:4px 0 0;color:var(--muted);font-size:13px}
+    main{max-width:1100px;margin:0 auto;padding:16px}
+    .panel{background:var(--panel);border:1px solid var(--border);border-radius:14px;padding:16px;margin-bottom:16px;box-shadow:var(--shadow)}
+    .panel h2{margin-top:0;font-size:18px}
+    .grid{display:grid;gap:12px}
+    .grid-2{grid-template-columns:1fr 1fr}
+    .field{display:flex;flex-direction:column;gap:6px}
+    input[type="file"],select,input[type="text"],textarea{background:#fff;border:1px solid var(--border);border-radius:10px;color:var(--text);padding:10px;outline:none}
+    textarea{min-height:120px;resize:vertical}
+    .btns{display:flex;flex-wrap:wrap;gap:8px}
+    button{background:var(--accent);color:#fff;border:none;border-radius:10px;padding:10px 14px;font-weight:700;cursor:pointer;transition:transform .05s ease,filter .2s ease}
+    button:hover{filter:brightness(1.05)}button:active{transform:translateY(1px)}
+    button.secondary{background:var(--accent-2)}button.ghost{background:transparent;border:1px solid var(--border);color:var(--text)}
+    button:disabled{opacity:.5;cursor:not-allowed}
+    .chip{display:inline-block;padding:6px 10px;background:#eef6ff;border:1px solid #cde3ff;border-radius:999px;color:#0b66c3;font-size:12px}
+    .stats{display:inline-block;background:#fff;border:1px solid var(--border);border-radius:999px;padding:6px 10px;color:var(--muted);margin-bottom:8px}
+    .tbl-wrap{overflow:auto;max-height:70vh;border:1px solid var(--border);border-radius:10px;background:#fff}
+    table{border-collapse:collapse;width:100%;min-width:800px;font-size:14px}
+    thead th{position:sticky;top:0;background:var(--header);border-bottom:1px solid var(--border);padding:8px;text-align:left}
+    tbody td{border-bottom:1px solid #e9eef5;padding:6px 8px;white-space:pre-wrap}
+    tbody tr:nth-child(odd) td{background:var(--stripe)}
+    footer{color:var(--muted);text-align:center;padding:16px}
+    .toast{font-size:14px}
+  </style>
+</head>
+<body>
+  <header>
+    <div class="wrap">
+      <h1>Conversor TXT → Excel (CSV/XLS)</h1>
+      <p class="sub">Sem limite de linhas · Acentos preservados · Exporta CSV (sep=;) e Excel (.XLS) 100% offline</p>
+    </div>
+  </header>
+
+  <main>
+    <section class="panel">
+      <h2>1) Entrada</h2>
+      <div class="grid grid-2">
+        <div class="field">
+          <label for="fileInput">Carregar .txt</label>
+          <input id="fileInput" type="file" accept=".txt,.log,.lst,.dat,.text" />
+        </div>
+        <div class="field">
+          <label for="encodingSelect">Codificação</label>
+          <select id="encodingSelect" title="Auto: UTF-8 → Windows-1252 → ISO-8859-1">
+            <option value="auto" selected>Auto (recomendado)</option>
+            <option value="utf-8">UTF-8</option>
+            <option value="windows-1252">Windows-1252</option>
+            <option value="iso-8859-1">ISO-8859-1</option>
+          </select>
+        </div>
+        <div class="field" style="grid-column:1/-1">
+          <label for="pasteArea">Ou cole o texto aqui</label>
+          <textarea id="pasteArea" placeholder="Cole aqui o conteúdo do seu .txt (1ª linha = título; 2ª = cabeçalho; demais = dados separados por ;)"></textarea>
+        </div>
+      </div>
+      <div class="btns" style="margin-top:12px">
+        <button id="btnParse">Gerar Prévia</button>
+        <span id="titlePreview" class="chip">–</span>
+      </div>
+    </section>
+
+    <section class="panel">
+      <h2>2) Exportar</h2>
+      <div class="grid grid-2">
+        <div class="btns">
+          <button id="btnCSV" disabled>Baixar CSV (sep=; · BOM)</button>
+          <button id="btnXLS" class="secondary" disabled>Baixar Excel (.XLS – offline)</button>
+        </div>
+        <div class="field">
+          <label for="filenameOut">Nome do arquivo (sem extensão)</label>
+          <input id="filenameOut" type="text" value="convertido" />
+        </div>
+      </div>
+    </section>
+
+    <section class="panel">
+      <h2>Pré-visualização</h2>
+      <div id="stats" class="stats">–</div>
+      <div class="tbl-wrap">
+        <table id="tbl">
+          <thead></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <footer><small>100% local · nada sai do seu navegador</small></footer>
+
+  <script>
+    // ====== Helpers ======
+    const $=s=>document.querySelector(s), $$=s=>Array.from(document.querySelectorAll(s));
+    const fileInput=$('#fileInput'), encSel=$('#encodingSelect'), pasteArea=$('#pasteArea');
+    const btnParse=$('#btnParse'), btnCSV=$('#btnCSV'), btnXLS=$('#btnXLS'), fileName=$('#filenameOut');
+    const titleChip=$('#titlePreview'), statsEl=$('#stats');
+    const thead=$('#tbl thead'), tbody=$('#tbl tbody');
+
+    let titleLine='', header=[], rows=[];
+
+    // ====== Codificação: Auto (UTF-8 → CP-1252 → ISO-8859-1) ======
+    fileInput.addEventListener('change',async e=>{
+      const f=e.target.files?.[0]; if(!f) return;
+      pasteArea.value = await readSmart(f,encSel.value);
+    });
+    encSel.addEventListener('change',async ()=>{
+      const f=fileInput.files?.[0]; if(f){ pasteArea.value = await readSmart(f,encSel.value); }
+    });
+
+    async function readSmart(file,enc){
+      const buf = await file.arrayBuffer();
+      if(enc==='auto') return decodeAuto(buf);
+      return decode(buf,enc);
+    }
+    function decode(buf,enc){
+      try{ return new TextDecoder(enc||'utf-8',{fatal:false}).decode(buf); }
+      catch{ return new TextDecoder('utf-8',{fatal:false}).decode(buf); }
+    }
+    function decodeAuto(buf){
+      let t=decode(buf,'utf-8'); if(!looksLikeMojibake(t)) return t;
+      t=decode(buf,'windows-1252'); if(!looksLikeMojibake(t)) return t;
+      return decode(buf,'iso-8859-1');
+    }
+    function looksLikeMojibake(s){
+      if(!s) return false;
+      const pats=['Ã¡','Ã¢','Ãª','Ã©','Ã¨','Ã³','Ã´','Ãº','Ã§','Ã£','Ãµ','â€œ','â€','â€“','â€”','â€˜','â€™','Âº','Âª','Â£','Â§','Â°'];
+      let c=0; for(const p of pats){ if(s.includes(p)) c++; if(c>=2) return true; } return false;
+    }
+
+    // ====== Parser (fixo: ;  — como seu exemplo) ======
+    btnParse.addEventListener('click', ()=>{
+      const lines = (pasteArea.value||'').replace(/\r\n/g,'\n').replace(/\r/g,'\n').split('\n');
+      if(!lines.length || !lines.join('').trim()){ toast('Cole o TXT ou carregue um arquivo.', 'warn'); return; }
+
+      // 1ª linha = título
+      titleLine = (lines[0]||'').trim();
+      // 2ª linha = cabeçalho
+      header = (lines[1]||'').split(';').map(s=>s.trim());
+      // Dados: da 3ª em diante — sem limitar quantidade
+      rows = [];
+      for(let i=2;i<lines.length;i++){
+        const L = lines[i];
+        if(!L || !L.trim()) continue;
+        const parts = L.split(';').map(s=>s.trim());
+        const cols = Math.max(header.length, parts.length);
+        while(parts.length < cols) parts.push('');
+        rows.push(parts);
+      }
+
+      render();
+      btnCSV.disabled=false; btnXLS.disabled=false;
+      titleChip.textContent = titleLine || '–';
+      statsEl.textContent = `${rows.length} linhas × ${header.length} colunas`;
+    });
+
+    function render(){
+      thead.innerHTML=''; tbody.innerHTML='';
+      // Cabeçalho
+      const trh=document.createElement('tr');
+      for(const h of header){ const th=document.createElement('th'); th.textContent=h||''; trh.appendChild(th); }
+      thead.appendChild(trh);
+      // Linhas (todas)
+      for(const r of rows){
+        const tr=document.createElement('tr');
+        for(let c=0;c<header.length;c++){ const td=document.createElement('td'); td.textContent=r[c]??''; tr.appendChild(td); }
+        tbody.appendChild(tr);
+      }
+    }
+
+    // ====== Export CSV (sep=; + BOM) ======
+    btnCSV.addEventListener('click', ()=>{
+      const delim=';';
+      const out=[];
+      if(titleLine) out.push(titleLine);
+      out.push(header.join(delim));
+      for(const r of rows){
+        const line = r.slice(0,header.length).map(s=>{
+          s = String(s??'');
+          const needs = s.includes('"')||s.includes('\n')||s.includes('\r')||s.includes(delim)||s.startsWith(' ')||s.endsWith(' ');
+          return needs ? `"${s.replace(/"/g,'""')}"` : s;
+        }).join(delim);
+        out.push(line);
+      }
+      const csvText = out.join('\r\n');
+      const payload = '\uFEFF' + `sep=${delim}\r\n` + csvText; // BOM + sep=
+      download(new Blob([payload],{type:'text/csv;charset=utf-8'}), sanitize(fileName.value||'convertido')+'.csv');
+    });
+
+    // ====== Export Excel (.XLS via HTML) — 100% offline ======
+    btnXLS.addEventListener('click', ()=>{
+      const cols=header.length;
+      const css = `
+        table{border-collapse:collapse}
+        td,th{border:1px solid #d0d7e2;padding:4px 6px}
+        .text{mso-number-format:"\\@";} /* força texto em todas as células */
+        .title{font-weight:700;font-size:12pt}
+        .head{font-weight:700;background:#e8f2fb}
+      `;
+      let html='<table>';
+      if(titleLine) html+=`<tr><td class="title text" colspan="${cols}">${esc(titleLine)}</td></tr>`;
+      html+='<tr>'; for(const h of header){ html+=`<th class="head text">${esc(h||'')}</th>`; } html+='</tr>';
+      for(const r of rows){
+        html+='<tr>';
+        for(let c=0;c<cols;c++){ html+=`<td class="text">${esc(String(r[c]??''))}</td>`; }
+        html+='</tr>';
+      }
+      html+='</table>';
+
+      const xls = `
+      <html xmlns:o="urn:schemas-microsoft-com:office:office"
+            xmlns:x="urn:schemas-microsoft-com:office:excel"
+            xmlns="http://www.w3.org/TR/REC-html40">
+        <head><meta charset="utf-8" />
+          <!--[if gte mso 9]><xml>
+            <x:ExcelWorkbook><x:ExcelWorksheets><x:ExcelWorksheet>
+              <x:Name>Sheet1</x:Name>
+              <x:WorksheetOptions><x:ProtectContents>False</x:ProtectContents></x:WorksheetOptions>
+            </x:ExcelWorksheet></x:ExcelWorksheets></x:ExcelWorkbook>
+          </xml><![endif]--><style>${css}</style>
+        </head><body>${html}</body></html>`.trim();
+
+      download(new Blob([xls],{type:'application/vnd.ms-excel;charset=utf-8'}), sanitize(fileName.value||'convertido')+'.xls');
+    });
+
+    // ====== Utils ======
+    function download(blob,name){ const url=URL.createObjectURL(blob); const a=document.createElement('a'); a.href=url; a.download=name; document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url); }
+    function sanitize(n){ return n.replace(/[\\/:*?"<>|]/g,'_').trim(); }
+    function esc(s){ return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+    function toast(msg,type='ok'){
+      consoletype==='error'?'error':'log';
+      const chip=document.createElement('div'); chip.textContent=msg; chip.className='toast '+type;
+      Object.assign(chip.style,{position:'fixed',right:'16px',bottom:'16px',background:type==='error'?'#e5484d':(type==='warn'?'#f59e0b':'#16a34a'),color:'#fff',border:'1px solid rgba(0,0,0,.1)',padding:'10px 12px',borderRadius:'10px',zIndex:9999,boxShadow:'0 10px 24px rgba(2,6,23,.25)',maxWidth:'60vw'}); 
+      document.body.appendChild(chip); setTimeout(()=>chip.remove(),2400);
+    }
+  </script>
+</body>
+</html>
